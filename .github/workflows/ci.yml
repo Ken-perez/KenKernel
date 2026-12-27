@@ -86,6 +86,12 @@ jobs:
           export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
           ./kenkernel/scripts/build-kenkernel.sh
 
+      - name: Verify VirtualAP TTL fix config
+        run: |
+          grep -q '^CONFIG_NETFILTER_XT_TARGET_HL=y$' out/.config
+          test -f out/net/netfilter/xt_HL.o
+          scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -q '^CONFIG_NETFILTER_XT_TARGET_HL=y$'
+
       - name: Package AnyKernel3 ZIP and release assets
         run: |
           export VERSION="$KENKERNEL_VERSION"
