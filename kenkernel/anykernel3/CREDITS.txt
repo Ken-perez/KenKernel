@@ -1,0 +1,16 @@
+KenKernel - Creditos y atribucion
+=================================
+
+Proyecto KenKernel
+  Creditos: elmendezz / colaboradores de KenKernel.
+  Modificaciones y documentacion: elmendezz / colaboradores de KenKernel.
+  Repositorio: https://github.com/elmendezz/KenKernel
+
+Empaquetado y herramientas
+  AnyKernel3: osm0sis y colaboradores (ver LICENSE).
+  MagiskBoot v30.7: topjohnwu y colaboradores del proyecto Magisk.
+
+Codigo base
+  Kernel Linux 3.18.71 para Motorola Moto E5 Play Go (pettyl):
+  Motorola Mobility y autores respectivos, bajo GNU GPL v2.
+  El codigo fuente completo y las licencias estan en el repositorio de KenKernel.

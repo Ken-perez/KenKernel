@@ -44,7 +44,7 @@ ZIP="$DIST/KenKernel-v${VERSION}-pettyl-AnyKernel3.zip"
 rm -f "$ZIP"
 (
 	cd "$STAGE"
-	zip -r9 "$ZIP" META-INF anykernel.sh tools modules ramdisk patch Image dt.img LICENSE >/dev/null
+	zip -r9 "$ZIP" META-INF anykernel.sh banner CREDITS.txt tools modules ramdisk patch Image dt.img LICENSE >/dev/null
 )
 
 # Raw artifacts for manual boot image building and inspection.
