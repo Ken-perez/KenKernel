@@ -1,12 +1,13 @@
 #!/bin/bash
 # Build KenKernel for Motorola Moto E5 Play Go (pettyl).
-# Tested with ARM GNU Toolchain 8.3-2019.03 (arm-linux-gnueabi-).
+# CI builds with AOSP GCC 4.8 (arm-eabi-), matching the stock kernel toolchain.
+# Also compatible with ARM GNU Toolchain 8.3-2019.03 (arm-linux-gnueabi-).
 set -e
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 
-: "${CROSS_COMPILE:=arm-linux-gnueabi-}"
+: "${CROSS_COMPILE:=arm-eabi-}"
 : "${CC:=${CROSS_COMPILE}gcc}"
 : "${OUT:=out}"
 : "${JOBS:=$(nproc 2>/dev/null || echo 4)}"

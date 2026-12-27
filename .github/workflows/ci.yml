@@ -15,8 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TOOLCHAIN_NAME: gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi
-  TOOLCHAIN_URL: https://developer.arm.com/-/media/Files/downloads/gnu-a/8.3-2019.03/binrel/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi.tar.xz
+  TOOLCHAIN_NAME: arm-eabi-4.8
+  TOOLCHAIN_URL: https://github.com/omnirom/android_prebuilts_gcc_linux-x86_arm_arm-eabi-4.8/archive/26e93f6af47f7bd3a9beb5c102a5f45e19bfa38a.tar.gz
+  TOOLCHAIN_SHA256: a59c61f9fff43a977397ad41effd9065bbf39db8dcf19c6364e2ee4e2baf4d2c
+  TOOLCHAIN_ARCHIVE_DIR: android_prebuilts_gcc_linux-x86_arm_arm-eabi-4.8-26e93f6af47f7bd3a9beb5c102a5f45e19bfa38a
   ARTIFACT_NAME: kenkernel-pettyl
 
 jobs:
@@ -69,17 +71,19 @@ jobs:
         id: cache-toolchain
         uses: actions/cache@v4
         with:
-          path: ~/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi
-          key: ${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-v1
+          path: ~/toolchains/arm-eabi-4.8
+          key: ${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-${{ env.TOOLCHAIN_SHA256 }}
 
-      - name: Download ARM toolchain (GCC 8.3-2019.03)
+      - name: Download AOSP GCC 4.8 toolchain (arm-eabi)
         if: steps.cache-toolchain.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/toolchains"
           curl -fL --retry 3 --retry-delay 5 \
-            -o /tmp/arm-toolchain.tar.xz "$TOOLCHAIN_URL"
-          tar -xJf /tmp/arm-toolchain.tar.xz -C "$HOME/toolchains"
-          rm -f /tmp/arm-toolchain.tar.xz
+            -o /tmp/arm-eabi-4.8.tar.gz "$TOOLCHAIN_URL"
+          echo "$TOOLCHAIN_SHA256  /tmp/arm-eabi-4.8.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/arm-eabi-4.8.tar.gz -C "$HOME/toolchains"
+          mv "$HOME/toolchains/$TOOLCHAIN_ARCHIVE_DIR" "$HOME/toolchains/$TOOLCHAIN_NAME"
+          rm -f /tmp/arm-eabi-4.8.tar.gz
 
       - name: Resolve release version
         id: version
@@ -123,15 +127,28 @@ jobs:
 
       - name: Build kernel
         run: |
-          export CROSS_COMPILE="$HOME/toolchains/$TOOLCHAIN_NAME/bin/arm-linux-gnueabi-"
+          export CROSS_COMPILE="$HOME/toolchains/$TOOLCHAIN_NAME/bin/arm-eabi-"
           export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
+          "${CROSS_COMPILE}gcc" --version | head -n 1
           ./kenkernel/scripts/build-kenkernel.sh
 
-      - name: Verify VirtualAP TTL fix config
+      - name: Verify kernel configuration and toolchain
         run: |
           grep -q '^CONFIG_NETFILTER_XT_TARGET_HL=y$' out/.config
           test -f out/net/netfilter/xt_HL.o
-          scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -q '^CONFIG_NETFILTER_XT_TARGET_HL=y$'
+          grep -q '^CONFIG_F2FS_RESERVED_SPACE=y$' out/.config
+          grep -q '^CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=y$' out/.config
+          grep -q '^# CONFIG_CPU_THERMAL is not set$' out/.config
+          grep -q '^CONFIG_KENKERNEL_LIVE=y$' out/.config
+          grep -q '^CONFIG_LOCALVERSION="-KenKernel"$' out/.config
+          ikconfig=$(scripts/extract-ikconfig out/arch/arm/boot/zImage)
+          grep -q '^CONFIG_NETFILTER_XT_TARGET_HL=y$' <<<"$ikconfig"
+          grep -q '^CONFIG_F2FS_RESERVED_SPACE=y$' <<<"$ikconfig"
+          grep -q '^CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=y$' <<<"$ikconfig"
+          grep -q '^CONFIG_KENKERNEL_LIVE=y$' <<<"$ikconfig"
+          grep -q '^CONFIG_LOCALVERSION="-KenKernel"$' <<<"$ikconfig"
+          grep -a -q 'Linux version 3.18.71-KenKernel' out/arch/arm/boot/Image
+          grep -a -q 'gcc version 4.8 (GCC)' out/arch/arm/boot/Image
 
       - name: Package AnyKernel3 ZIP and release assets
         env:
