@@ -193,7 +193,7 @@ Two workflows automate the build and release process:
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push to `main`, pull requests, manual dispatch | Lints the helper scripts, downloads and caches ARM GNU Toolchain 8.3-2019.03, builds `zImage`/`Image`, packages the AnyKernel3 ZIP, runs `kenkernel/scripts/check-dist.sh`, and uploads the `kenkernel-pettyl` artifact for 14 days |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push to `main`, pull requests, manual dispatch | Lints the helper scripts, downloads and caches ARM GNU Toolchain 8.3-2019.03, resolves the next `vX.Y.Z-KenKernel` version, builds `zImage`/`Image`, packages the AnyKernel3 ZIP, runs `kenkernel/scripts/check-dist.sh`, and uploads the `kenkernel-pettyl` artifact for 14 days. On pushes to `main` and manual runs it also publishes a GitHub Release for the new version with the verified assets |
 | [`.github/workflows/release.yml`](.github/workflows/release.yml) | Push of a `v*` tag | Reuses the CI build and publishes the verified `kenkernel/dist/*` assets to the GitHub Release for that tag |
 
 The verification script can also be run locally after packaging:

@@ -193,7 +193,7 @@ Dos workflows automatizan la compilación y la publicación de releases:
 
 | Workflow | Disparador | Qué hace |
 | --- | --- | --- |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push a `main`, pull requests, ejecución manual | Revisa los scripts, descarga y cachea ARM GNU Toolchain 8.3-2019.03, compila `zImage`/`Image`, empaqueta el ZIP de AnyKernel3, ejecuta `kenkernel/scripts/check-dist.sh` y sube el artefacto `kenkernel-pettyl` durante 14 días |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push a `main`, pull requests, ejecución manual | Revisa los scripts, descarga y cachea ARM GNU Toolchain 8.3-2019.03, calcula la siguiente versión `vX.Y.Z-KenKernel`, compila `zImage`/`Image`, empaqueta el ZIP de AnyKernel3, ejecuta `kenkernel/scripts/check-dist.sh` y sube el artefacto `kenkernel-pettyl` durante 14 días. En pushes a `main` y ejecuciones manuales también publica una GitHub Release con la versión nueva y los assets verificados |
 | [`.github/workflows/release.yml`](.github/workflows/release.yml) | Push de un tag `v*` | Reutiliza la compilación de CI y publica los assets verificados de `kenkernel/dist/*` en la GitHub Release de ese tag |
 
 El script de verificación también se puede ejecutar en local después de empaquetar:

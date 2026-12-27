@@ -34,6 +34,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
 cp -a "$AK3/." "$STAGE/"
+sed -i "s/^kernel\\.string=KenKernel [^ ]* /kernel.string=KenKernel ${VERSION} /" "$STAGE/anykernel.sh"
 # Ship the raw ARM Image, not zImage: MagiskBoot repacks Image into the stock
 # pettyl zImage wrapper (stub + gzip + tail), whereas passing zImage would
 # wrap it in a second gzip layer and produce an unbootable kernel.
