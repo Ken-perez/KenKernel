@@ -176,12 +176,27 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
+          required=(
+            "KenKernel-v${VERSION}-pettyl-AnyKernel3.zip"
+            "KenKernel-v${VERSION}-pettyl-zImage"
+            "KenKernel-v${VERSION}-pettyl-dt.img"
+            "KenKernel-v${VERSION}-pettyl_defconfig"
+            "SHA256SUMS"
+          )
+          for name in "${required[@]}"; do
+            [ -s "release-assets/$name" ] || {
+              echo "Missing release asset: $name" >&2
+              exit 1
+            }
+          done
           shopt -s nullglob
           assets=(release-assets/*)
-          if [ "${#assets[@]}" -eq 0 ]; then
-            echo "No release assets were downloaded." >&2
+          if [ "${#assets[@]}" -ne "${#required[@]}" ]; then
+            echo "Unexpected release asset list:" >&2
+            printf '  %s\n' "${assets[@]}" >&2
             exit 1
           fi
+          (cd release-assets && sha256sum -c SHA256SUMS)
           tag="v${VERSION}-KenKernel"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; refusing to overwrite it." >&2
@@ -191,3 +206,10 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "KenKernel v${VERSION}" \
             --generate-notes
+          uploaded=$(gh release view "$tag" --json assets --jq '.assets[].name' | sort)
+          expected=$(printf '%s\n' "${required[@]}" | sort)
+          if [ "$uploaded" != "$expected" ]; then
+            echo "Release $tag assets do not match the expected list." >&2
+            printf 'Expected:\n%s\nUploaded:\n%s\n' "$expected" "$uploaded" >&2
+            exit 1
+          fi
