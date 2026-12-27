@@ -1,7 +1,9 @@
 /*
  * KenKernel live controls
  *
- * Exposes root-writable sysfs controls under /sys/kernel/kenkernel:
+ * Exposes sysfs entries under /sys/kernel/kenkernel:
+ *   version      - KenKernel release version (read-only)
+ *   release      - kernel UTS release string (read-only)
  *   selinux_mode - switch SELinux between enforcing and permissive live
  *   wifi_profile - select the cfg80211 Wi-Fi power management profile
  */
@@ -13,6 +15,7 @@
 #include <linux/string.h>
 #include <linux/kenkernel.h>
 #include <linux/module.h>
+#include <generated/utsrelease.h>
 
 static struct kobject *kenkernel_kobj;
 
@@ -41,6 +44,12 @@ static ssize_t kenkernel_version_show(struct kobject *kobj,
 				      struct kobj_attribute *attr, char *buf)
 {
 	return scnprintf(buf, PAGE_SIZE, "%s\n", KENKERNEL_VERSION);
+}
+
+static ssize_t kenkernel_release_show(struct kobject *kobj,
+				      struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%s\n", UTS_RELEASE);
 }
 
 static ssize_t kenkernel_selinux_mode_show(struct kobject *kobj,
@@ -145,6 +154,8 @@ static ssize_t kenkernel_wifi_profile_store(struct kobject *kobj,
 
 static struct kobj_attribute kenkernel_version_attr =
 	__ATTR(version, 0444, kenkernel_version_show, NULL);
+static struct kobj_attribute kenkernel_release_attr =
+	__ATTR(release, 0444, kenkernel_release_show, NULL);
 static struct kobj_attribute kenkernel_selinux_mode_attr =
 	__ATTR(selinux_mode, 0644, kenkernel_selinux_mode_show,
 	       kenkernel_selinux_mode_store);
@@ -166,6 +177,11 @@ static int __init kenkernel_live_init(void)
 		goto err_version;
 
 	err = sysfs_create_file(kenkernel_kobj,
+				&kenkernel_release_attr.attr);
+	if (err)
+		goto err_release;
+
+	err = sysfs_create_file(kenkernel_kobj,
 				&kenkernel_selinux_mode_attr.attr);
 	if (err)
 		goto err_selinux;
@@ -182,6 +198,9 @@ err_wifi:
 	sysfs_remove_file(kenkernel_kobj,
 			  &kenkernel_selinux_mode_attr.attr);
 err_selinux:
+	sysfs_remove_file(kenkernel_kobj,
+			  &kenkernel_release_attr.attr);
+err_release:
 	sysfs_remove_file(kenkernel_kobj,
 			  &kenkernel_version_attr.attr);
 err_version:

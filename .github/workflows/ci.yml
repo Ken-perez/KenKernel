@@ -1,0 +1,105 @@
+name: KenKernel CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kenkernel-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOOLCHAIN_NAME: gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi
+  TOOLCHAIN_URL: https://developer.arm.com/-/media/Files/downloads/gnu-a/8.3-2019.03/binrel/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi.tar.xz
+  KENKERNEL_VERSION: "1.0.0"
+  ARTIFACT_NAME: kenkernel-pettyl
+
+jobs:
+  lint:
+    name: Lint helper scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck
+
+      - name: Bash syntax check
+        run: |
+          bash -n kenkernel/scripts/build-kenkernel.sh
+          bash -n kenkernel/scripts/package-anykernel.sh
+          bash -n kenkernel/scripts/check-dist.sh
+          bash -n kenkernel/anykernel3/anykernel.sh
+
+      - name: ShellCheck (errors only)
+        run: |
+          shellcheck -S error -x \
+            kenkernel/scripts/build-kenkernel.sh \
+            kenkernel/scripts/package-anykernel.sh \
+            kenkernel/scripts/check-dist.sh
+
+  build:
+    name: Build and package (pettyl)
+    runs-on: ubuntu-24.04
+    needs: lint
+    timeout-minutes: 90
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates cpio curl flex \
+            libelf-dev libncurses-dev libssl-dev perl python3 rsync \
+            unzip wget xz-utils zip
+
+      - name: Cache ARM toolchain
+        id: cache-toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi
+          key: ${{ runner.os }}-${{ env.TOOLCHAIN_NAME }}-v1
+
+      - name: Download ARM toolchain (GCC 8.3-2019.03)
+        if: steps.cache-toolchain.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/toolchains"
+          curl -fL --retry 3 --retry-delay 5 \
+            -o /tmp/arm-toolchain.tar.xz "$TOOLCHAIN_URL"
+          tar -xJf /tmp/arm-toolchain.tar.xz -C "$HOME/toolchains"
+          rm -f /tmp/arm-toolchain.tar.xz
+
+      - name: Build kernel
+        run: |
+          export CROSS_COMPILE="$HOME/toolchains/$TOOLCHAIN_NAME/bin/arm-linux-gnueabi-"
+          export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
+          ./kenkernel/scripts/build-kenkernel.sh
+
+      - name: Package AnyKernel3 ZIP and release assets
+        run: |
+          export VERSION="$KENKERNEL_VERSION"
+          ./kenkernel/scripts/package-anykernel.sh
+
+      - name: Verify packaged artifacts
+        run: |
+          ./kenkernel/scripts/check-dist.sh "kenkernel/dist" "$KENKERNEL_VERSION"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: kenkernel/dist/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6

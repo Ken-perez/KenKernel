@@ -1,5 +1,7 @@
 # KenKernel
 
+[![KenKernel CI](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml)
+
 Kernel Linux **3.18.71-KenKernel** personalizado para el **Motorola Moto E5 Play Go** (`pettyl`, MSM8917/MSM8937), basado en el código público de Motorola para `oreo-8.1.0-release-pettyl`.
 
 [Read in English](README.md)
@@ -83,6 +85,7 @@ El kernel registra un pequeño directorio sysfs mediante `CONFIG_KENKERNEL_LIVE=
 | Archivo | Modo | Lectura | Escritura |
 | --- | --- | --- | --- |
 | `version` | `0444` | `1.0.0` | Solo lectura |
+| `release` | `0444` | `3.18.71-KenKernel` (release UTS) | Solo lectura |
 | `selinux_mode` | `0644` | `enforcing` o `permissive` | `1`/`enforcing`/`enforce`, `0`/`permissive`/`permit`, `toggle` |
 | `wifi_profile` | `0644` | `balanced`, `powersave` o `performance` | Nombre/alias de perfil o `0`/`1`/`2` |
 
@@ -183,6 +186,23 @@ make O=out CC="${CROSS_COMPILE}gcc" kenkernel_pettyl_defconfig
 make O=out CC="${CROSS_COMPILE}gcc" -j"$(nproc)" zImage
 scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU_FREQ_DEFAULT_GOV'
 ```
+
+### Integración continua (GitHub Actions)
+
+Dos workflows automatizan la compilación y la publicación de releases:
+
+| Workflow | Disparador | Qué hace |
+| --- | --- | --- |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push a `main`, pull requests, ejecución manual | Revisa los scripts, descarga y cachea ARM GNU Toolchain 8.3-2019.03, compila `zImage`/`Image`, empaqueta el ZIP de AnyKernel3, ejecuta `kenkernel/scripts/check-dist.sh` y sube el artefacto `kenkernel-pettyl` durante 14 días |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Push de un tag `v*` | Reutiliza la compilación de CI y publica los assets verificados de `kenkernel/dist/*` en la GitHub Release de ese tag |
+
+El script de verificación también se puede ejecutar en local después de empaquetar:
+
+```sh
+./kenkernel/scripts/check-dist.sh kenkernel/dist 1.0.0
+```
+
+Comprueba `SHA256SUMS`, la estructura del ZIP, que el ZIP incluya el `Image` crudo (nunca `zImage`), que `anykernel.sh` apunte a `pettyl`, que el `magiskboot` incluido coincida con el SHA-256 fijado de v30.7 y que el `Image` del ZIP coincida con `out/arch/arm/boot/Image`.
 
 ## Procedencia del código y cambios
 

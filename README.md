@@ -1,5 +1,7 @@
 # KenKernel
 
+[![KenKernel CI](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml)
+
 Custom Linux **3.18.71-KenKernel** kernel for the **Motorola Moto E5 Play Go** (`pettyl`, MSM8917/MSM8937), based on Motorola's public `oreo-8.1.0-release-pettyl` source.
 
 [Leer en español](README.es.md)
@@ -83,6 +85,7 @@ The kernel registers a small sysfs directory through `CONFIG_KENKERNEL_LIVE=y` (
 | File | Mode | Read | Write |
 | --- | --- | --- | --- |
 | `version` | `0444` | `1.0.0` | Read-only |
+| `release` | `0444` | `3.18.71-KenKernel` (UTS release) | Read-only |
 | `selinux_mode` | `0644` | `enforcing` or `permissive` | `1`/`enforcing`/`enforce`, `0`/`permissive`/`permit`, `toggle` |
 | `wifi_profile` | `0644` | `balanced`, `powersave` or `performance` | Profile name/alias or `0`/`1`/`2` |
 
@@ -183,6 +186,23 @@ make O=out CC="${CROSS_COMPILE}gcc" kenkernel_pettyl_defconfig
 make O=out CC="${CROSS_COMPILE}gcc" -j"$(nproc)" zImage
 scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU_FREQ_DEFAULT_GOV'
 ```
+
+### Continuous integration (GitHub Actions)
+
+Two workflows automate the build and release process:
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push to `main`, pull requests, manual dispatch | Lints the helper scripts, downloads and caches ARM GNU Toolchain 8.3-2019.03, builds `zImage`/`Image`, packages the AnyKernel3 ZIP, runs `kenkernel/scripts/check-dist.sh`, and uploads the `kenkernel-pettyl` artifact for 14 days |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Push of a `v*` tag | Reuses the CI build and publishes the verified `kenkernel/dist/*` assets to the GitHub Release for that tag |
+
+The verification script can also be run locally after packaging:
+
+```sh
+./kenkernel/scripts/check-dist.sh kenkernel/dist 1.0.0
+```
+
+It checks `SHA256SUMS`, the ZIP structure, that the ZIP ships the raw `Image` (never `zImage`), that `anykernel.sh` targets `pettyl`, that the bundled `magiskboot` matches the pinned v30.7 SHA-256, and that the ZIP `Image` matches `out/arch/arm/boot/Image`.
 
 ## Source provenance and changes
 
