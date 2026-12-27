@@ -6,6 +6,8 @@ Custom Linux **3.18.71-KenKernel** kernel for the **Motorola Moto E5 Play Go** (
 
 [Leer en español](README.es.md)
 
+> **Aviso (v1.0.3):** este README en inglés describe la versión 1.0.0 (GCC 8.3 y configuración anterior). Para la corrección de arranque de v1.0.3 —configuración alineada con stock, F2FS legacy con `CONFIG_F2FS_RESERVED_SPACE=y` y compilación con AOSP GCC 4.8— consulta [README.es.md](README.es.md).
+
 > **Status / warning:** The kernel compiles and the build, configuration, module-symbol, DTB, ZIP and boot-image repack checks are complete. It has **not** been boot-tested on a physical phone in this environment. Flashing a custom kernel can prevent the device from booting or break vendor components. Back up your `boot` partition and keep a stock firmware/recovery image before flashing.
 >
 > **Packaging fix (2026-12-26):** the first upload of the AnyKernel3 ZIP failed in OrangeFox with `Splitting image failed. Aborting...` because the bundled Magisk v31.1 `magiskboot` rejects the stock `pettyl` zImage (`invalid gzip header`). The release assets were rebuilt with AnyKernel3's Magisk v30.7 `magiskboot` and now ship the raw kernel `Image`, which MagiskBoot recompresses into the stock zImage wrapper. Re-download the ZIP if you got it before this fix and verify it against `SHA256SUMS` (see [Troubleshooting](#troubleshooting)).

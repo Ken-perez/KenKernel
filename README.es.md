@@ -9,33 +9,34 @@ Kernel Linux **3.18.71-KenKernel** personalizado para el **Motorola Moto E5 Play
 > **Estado / advertencia:** el kernel compila y las comprobaciones de build, configuración, símbolos de módulos, DTB, ZIP y reempaquetado de la imagen de arranque están completadas. **No** se ha probado el arranque en un teléfono físico en este entorno. Flashear un kernel personalizado puede impedir que el dispositivo arranque o romper componentes del fabricante. Haz una copia de seguridad de tu partición `boot` y conserva una imagen de firmware/recovery stock antes de flashear.
 >
 > **Corrección de empaquetado (2026-12-26):** el primer ZIP de AnyKernel3 falló en OrangeFox con `Splitting image failed. Aborting...` porque el `magiskboot` de Magisk v31.1 incluido rechaza el `zImage` stock de `pettyl` (`invalid gzip header`). Los assets de la release se reconstruyeron con el `magiskboot` de Magisk v30.7 de AnyKernel3 y ahora incluyen el `Image` crudo del kernel, que MagiskBoot recomprime dentro del envoltorio zImage stock. Vuelve a descargar el ZIP si lo obtuviste antes de esta corrección y verifícalo con `SHA256SUMS` (ver [Solución de problemas](#solución-de-problemas)).
+>
+> **Corrección de arranque (v1.0.3):** para corregir el bloqueo en el arranque observado en el teléfono, la configuración se alineó con el kernel stock (gobernador `performance` por defecto, sin `CONFIG_CPU_THERMAL`/emulación térmica ni `SECURITY_SELINUX_BOOTPARAM`, y descompresión de initramfs `gzip/bzip2/lzma`), se sincronizó F2FS con la variante legacy de Motorola/LineageOS (con `CONFIG_F2FS_RESERVED_SPACE=y` y el arreglo de concurrencia de `add_free_nid` en `node.c`) y se volvió a compilar con AOSP GCC 4.8 (`arm-eabi-`), el mismo compilador del kernel stock. Aún falta confirmación de arranque en el teléfono.
 
 ## Características
 
 | Característica | Qué añade / habilita KenKernel |
 | --- | --- |
-| Kernel base | Linux 3.18.71, `3.18.71-KenKernel`, compilado con ARM GNU Toolchain 8.3-2019.03 (`arm-linux-gnueabi-`) |
-| Compresión de ramdisk | Descompresión de initramfs/initrd del kernel para **gzip, bzip2, lzma, xz, lzo y lz4** (`CONFIG_RD_GZIP/BZIP2/LZMA/XZ/LZO/LZ4=y`, además de `CONFIG_DECOMPRESS_*`) |
-| Soporte térmico | Mantiene `CONFIG_THERMAL`/`CONFIG_THERMAL_OF` y `step_wise`; añade `fair_share`, `bang_bang`, `user_space`, `power_allocator`, `CONFIG_CPU_THERMAL=y` y `CONFIG_THERMAL_EMULATION=y` |
-| Gobernadores de CPU | Los seis integrados: `performance`, `powersave`, `userspace`, `ondemand`, `interactive`, `conservative`; gobernador por defecto cambiado de `performance` a **`interactive`** |
+| Kernel base | Linux 3.18.71, `3.18.71-KenKernel`, compilado con AOSP GCC 4.8 (`arm-eabi-`), el mismo compilador que el kernel stock |
+| Configuración alineada con stock | `CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=y` (los seis gobernadores de CPU siguen integrados), sin `CONFIG_CPU_THERMAL` ni `CONFIG_THERMAL_EMULATION`, sin `CONFIG_SECURITY_SELINUX_BOOTPARAM` y descompresión de initramfs `gzip/bzip2/lzma` como el kernel stock |
+| F2FS legacy | Sincronizado con la variante legacy de Motorola/LineageOS: `CONFIG_F2FS_RESERVED_SPACE=y` con guardas en el código y arreglo de concurrencia de `add_free_nid` en `fs/f2fs/node.c` |
 | Perfiles Wi-Fi | Perfiles en caliente `balanced`, `powersave` y `performance` para interfaces cfg80211 station/P2P-client mediante `/sys/kernel/kenkernel/wifi_profile` |
 | Cambio de SELinux en caliente | Control solo-root `/sys/kernel/kenkernel/selinux_mode` para alternar entre enforcing y permissive en tiempo de ejecución sin la comprobación de permiso `SETENFORCE` de la política; `/sys/fs/selinux/enforce` estándar se mantiene intacto |
 | Compatibilidad con WLAN stock | Ruta de compatibilidad muy específica para discrepancias de CRC del módulo stock `pronto_wlan.ko` (ver advertencia abajo) |
 
 ## Artefactos de la Release
 
-La release se publica en GitHub con el título **KenKernel** (etiqueta `v1.0.0-KenKernel`). Assets:
+La release se publica en GitHub con el título **KenKernel** (etiqueta `vX.Y.Z-KenKernel`). Assets:
 
 | Asset | Propósito |
 | --- | --- |
-| `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` | ZIP AnyKernel3 flasheable para `pettyl` (OrangeFox/TWRP/recovery personalizado o Kernel Flasher); incluye `Image` crudo, `dt.img` y MagiskBoot v30.7 fijado |
-| `KenKernel-v1.0.0-pettyl-zImage` | `zImage` ARM compilado (`out/arch/arm/boot/zImage`) para inspección/uso manual |
-| `KenKernel-v1.0.0-pettyl-dt.img` | Imagen QCDT de device-tree (ver nota de DTB abajo) |
-| `KenKernel-v1.0.0-pettyl_defconfig` | Configuración completa usada en la compilación |
+| `KenKernel-vX.Y.Z-pettyl-AnyKernel3.zip` | ZIP AnyKernel3 flasheable para `pettyl` (OrangeFox/TWRP/recovery personalizado o Kernel Flasher); incluye `Image` crudo, `dt.img` y MagiskBoot v30.7 fijado |
+| `KenKernel-vX.Y.Z-pettyl-zImage` | `zImage` ARM compilado (`out/arch/arm/boot/zImage`) para inspección/uso manual |
+| `KenKernel-vX.Y.Z-pettyl-dt.img` | Imagen QCDT de device-tree (ver nota de DTB abajo) |
+| `KenKernel-vX.Y.Z-pettyl_defconfig` | Configuración completa usada en la compilación |
 | `SHA256SUMS` | Sumas SHA-256 de los archivos anteriores |
 | Archivos fuente de GitHub | Código fuente completo en la etiqueta de release: kernel, scripts de compilación y documentación |
 
-La página de la release está en <https://github.com/elmendezz/KenKernel/releases>.
+La página de las releases está en <https://github.com/Ken-perez/KenKernel/releases>.
 
 El ZIP flasheable **no** contiene `zImage`: incluye el `Image` ARM crudo (`out/arch/arm/boot/Image`) más `dt.img`, y su MagiskBoot v30.7 incluido (fijado desde el commit `dca9dc3` de AnyKernel3, SHA-256 `0b19472b291ce9033c29a83155ff4c1b18be9d1d17d901d63e50f57436378762`) recomprime `Image` dentro del envoltorio zImage stock de `pettyl` (stub original + carga gzip + cola de 60 bytes) durante la instalación. Pasar un `zImage` ya compilado a la ruta de repack zImage de MagiskBoot lo envolvería en una segunda capa gzip y produciría un kernel que no arranca.
 
@@ -46,7 +47,7 @@ El ZIP flasheable **no** contiene `zImage`: incluye el `Image` ARM crudo (`out/a
    su -c 'dd if=/dev/block/bootdevice/by-name/boot of=/sdcard/boot-backup.img'
    ```
    Conserva también el firmware stock o una imagen `boot` que funcione para restaurarla con fastboot/recovery.
-2. Copia `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` al dispositivo.
+2. Copia `KenKernel-vX.Y.Z-pettyl-AnyKernel3.zip` (por ejemplo, la última release `v1.0.3-KenKernel`) al dispositivo.
 3. Arranca en un recovery personalizado (por ejemplo OrangeFox o TWRP) o usa una app de flasheo de kernels compatible con AnyKernel3, selecciona el ZIP y flashea. El ZIP comprueba el nombre de dispositivo (`pettyl`), está hecho para la partición `boot` A-only (`/dev/block/bootdevice/by-name/boot`) y solo reemplaza el kernel y `dt.img`; conserva el ramdisk, la línea de comandos y los módulos del fabricante existentes. Reconstruye la sección del kernel desde el `Image` crudo dentro del envoltorio zImage stock usando MagiskBoot v30.7 fijado.
 4. Reinicia. Verifica el kernel y los controles en caliente:
    ```sh
@@ -153,20 +154,20 @@ Para permitir que cargue el módulo Wi-Fi stock, `kernel/module.c` contiene una 
 
 ### Requisitos
 
-- Linux (probado en Ubuntu 24.04 bajo WSL2), GNU make, GCC del host, bc, bison, flex, Python 3 y herramientas estándar de compilación de kernel.
-- ARM GNU Toolchain **8.3-2019.03**, `arm-linux-gnueabi-` (ARM little-endian de 32 bits). Por ejemplo:
+- Linux (probado en Ubuntu 24.04), GNU make, GCC del host, bc, bison, flex, Python 3 y herramientas estándar de compilación de kernel.
+- AOSP GCC 4.8 para ARM (`arm-eabi-`), el compilador usado por el kernel stock y por CI. El archivo fijado es `android_prebuilts_gcc_linux-x86_arm_arm-eabi-4.8`, commit `26e93f6af47f7bd3a9beb5c102a5f45e19bfa38a` (SHA-256 del tarball `a59c61f9fff43a977397ad41effd9065bbf39db8dcf19c6364e2ee4e2baf4d2c`). Por ejemplo:
   ```sh
-  export CROSS_COMPILE="$HOME/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi/bin/arm-linux-gnueabi-"
+  export CROSS_COMPILE="$HOME/toolchains/arm-eabi-4.8/bin/arm-eabi-"
   export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
   ```
-  El árbol incluye pequeños arreglos de compatibilidad para compilar este código 3.18 con GCC 8/Python 3/GCC del host.
+  El árbol también compila con ARM GNU Toolchain 8.3-2019.03 (`arm-linux-gnueabi-`) gracias a los arreglos de compatibilidad para GCC 8/Python 3/GCC del host.
 - El `dt.img` usado para empaquetar ya está en `kenkernel/prebuilt/dt.img`. Opcionalmente `make ... dtbs` genera `out/arch/arm/boot/dts/qcom/msm8917-pettyl-p0.dtb`.
 
 ### Compilar y empaquetar
 
 ```sh
 # desde la raíz del repositorio
-export CROSS_COMPILE="$HOME/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi/bin/arm-linux-gnueabi-"
+export CROSS_COMPILE="$HOME/toolchains/arm-eabi-4.8/bin/arm-eabi-"
 export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
 
 ./kenkernel/scripts/build-kenkernel.sh
@@ -179,12 +180,12 @@ Comandos manuales útiles:
 
 ```sh
 export ARCH=arm
-export CROSS_COMPILE="$HOME/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi/bin/arm-linux-gnueabi-"
+export CROSS_COMPILE="$HOME/toolchains/arm-eabi-4.8/bin/arm-eabi-"
 export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
 export LOCALVERSION=""
 make O=out CC="${CROSS_COMPILE}gcc" kenkernel_pettyl_defconfig
 make O=out CC="${CROSS_COMPILE}gcc" -j"$(nproc)" zImage
-scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU_FREQ_DEFAULT_GOV'
+scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|F2FS_RESERVED|CPU_FREQ_DEFAULT_GOV|CPU_THERMAL'
 ```
 
 ### Integración continua (GitHub Actions)
@@ -193,7 +194,7 @@ Dos workflows automatizan la compilación y la publicación de releases:
 
 | Workflow | Disparador | Qué hace |
 | --- | --- | --- |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push a `main`, pull requests, ejecución manual | Revisa los scripts, descarga y cachea ARM GNU Toolchain 8.3-2019.03, calcula la siguiente versión `vX.Y.Z-KenKernel`, compila `zImage`/`Image`, empaqueta el ZIP de AnyKernel3, ejecuta `kenkernel/scripts/check-dist.sh` y sube el artefacto `kenkernel-pettyl` durante 14 días. En pushes a `main` y ejecuciones manuales también publica una GitHub Release con la versión nueva y los assets verificados |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push a `main`, pull requests, ejecución manual | Revisa los scripts, descarga y cachea AOSP GCC 4.8 (`arm-eabi-`) verificando su SHA-256, comprueba que la imagen resultante use `gcc version 4.8 (GCC)` y la configuración alineada con stock, calcula la siguiente versión `vX.Y.Z-KenKernel`, compila `zImage`/`Image`, empaqueta el ZIP de AnyKernel3, ejecuta `kenkernel/scripts/check-dist.sh` y sube el artefacto `kenkernel-pettyl` durante 14 días. En pushes a `main` y ejecuciones manuales también publica una GitHub Release con la versión nueva y los assets verificados |
 | [`.github/workflows/release.yml`](.github/workflows/release.yml) | Push de un tag `v*` | Reutiliza la compilación de CI y publica los assets verificados de `kenkernel/dist/*` en la GitHub Release de ese tag |
 
 El script de verificación también se puede ejecutar en local después de empaquetar:
@@ -209,9 +210,10 @@ Comprueba `SHA256SUMS`, la estructura del ZIP, que el ZIP incluya el `Image` cru
 - Repositorio base: [`elmendezz/android_kernel_motorola_pettyl`](https://github.com/elmendezz/android_kernel_motorola_pettyl), commit `c8ca6b01843be44bdbd15b2a7e5dbd1488c65675`.
 - Código original de Motorola: [`MotorolaMobilityLLC/kernel-msm`](https://github.com/MotorolaMobilityLLC/kernel-msm), rama `oreo-8.1.0-release-pettyl`, commit `4966618947cb38a2802f1052aa234006d70ed355`. El árbol del espejo y el de upstream son efectivamente el mismo código de kernel (el espejo difiere principalmente en workflows/documentación/scripts).
 - Reparación de F2FS: el espejo tenía enlaces simbólicos rotos para archivos F2FS. `fs/f2fs/`, `include/linux/f2fs_fs.h`, `include/trace/events/f2fs.h` y `Documentation/filesystems/f2fs.txt` se restauraron con archivos reales de [`motorola-kernel`](https://github.com/MotorolaMobilityLLC/motorola-kernel), rama `oreo-8.1.0-release-pettyl`, commit `dd8e437c38c5947f132bfb8f57214c79048550f3`.
+- Sincronización de F2FS (v1.0.3): `fs/f2fs/Kconfig`, `f2fs.h`, `file.c`, `namei.c`, `node.c` y `super.c` se alinearon con `fs/f2fs_legacy` de LineageOS 16 (variante legacy de Motorola): opción `CONFIG_F2FS_RESERVED_SPACE` con guardas en el código, corrección de concurrencia de `add_free_nid` en `node.c` y `CONFIG_F2FS_RESERVED_SPACE=y` en la defconfig.
 - Arreglos de compatibilidad de compilación: `arch/arm/Makefile` (`cc-option` para `CFLAGS_ABI`), `scripts/dtc/Makefile` (`-fcommon`), `scripts/gcc-wrapper.py` (Python 3), `arch/arm/include/asm/uaccess.h` (restricción de registro de `__put_user_check` con GCC 8).
 - Código y configuración nuevos de KenKernel:
-  - `arch/arm/configs/kenkernel_pettyl_defconfig` — configuración completa derivada de stock para `pettyl` con las características de KenKernel.
+  - `arch/arm/configs/kenkernel_pettyl_defconfig` — configuración derivada del `.config` del kernel stock de `pettyl`; desde v1.0.3 solo difiere de stock en `CONFIG_LOCALVERSION="-KenKernel"`, `# CONFIG_LOCALVERSION_AUTO is not set`, `CONFIG_NETFILTER_XT_TARGET_HL=y` y `CONFIG_KENKERNEL_LIVE=y`.
   - `include/linux/kenkernel.h` y `drivers/misc/kenkernel_live.c` — cadena de versión y controles `/sys/kernel/kenkernel`; conectados en `drivers/misc/Kconfig`/`Makefile`.
   - `security/selinux/selinuxfs.c` — helper de modo SELinux en caliente.
   - `net/wireless/core.c` — implementación de perfiles Wi-Fi cfg80211 y puntos de enganche.
@@ -225,8 +227,8 @@ Comprueba `SHA256SUMS`, la estructura del ZIP, que el ZIP incluya el `Image` cru
 
 ## Verificación realizada
 
-- La compilación del kernel terminó correctamente con GCC 8.3.0 (`3.18.71-KenKernel`), generando `zImage` e `Image` ARM.
-- La configuración embebida en `zImage` (`scripts/extract-ikconfig`) confirma todas las características pedidas: `RD_GZIP/BZIP2/LZMA/XZ/LZO/LZ4=y`, gobernadores térmicos, `CPU_THERMAL=y`, `THERMAL_EMULATION=y`, `interactive` por defecto, los seis gobernadores, `SECURITY_SELINUX_BOOTPARAM=y`, `SECURITY_SELINUX_DEVELOP=y`, `KENKERNEL_LIVE=y`, `CONFIG_LOCALVERSION="-KenKernel"`.
+- Las versiones v1.0.0, v1.0.1 y v1.0.2 compilaron correctamente con GCC 8.3.0 (`3.18.71-KenKernel`), generando `zImage` e `Image` ARM; el intento de arranque en el teléfono con un ZIP de KenKernel no llegó a completarse (pendiente de confirmar qué ZIP se probó exactamente).
+- A partir de v1.0.3, CI compila con AOSP GCC 4.8 (`arm-eabi-`) y comprueba en `out/.config`, en la configuración embebida de `zImage` y en el `Image` crudo: `gcc version 4.8 (GCC)`, `CONFIG_NETFILTER_XT_TARGET_HL=y`, `CONFIG_F2FS_RESERVED_SPACE=y`, `CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=y`, `CONFIG_CPU_THERMAL` desactivado, `CONFIG_KENKERNEL_LIVE=y` y `CONFIG_LOCALVERSION="-KenKernel"`. La defconfig solo difiere del `.config` stock en las cuatro claves indicadas arriba.
 - `vmlinux` contiene los símbolos `kenkernel_*` y las cadenas sysfs (`/sys/kernel/kenkernel`, `selinux_mode`, `wifi_profile`).
 - Inventario de CRC del módulo stock: 289 registros, 174 coinciden, 115 difieren, 0 ausentes; la ruta de compatibilidad cubre solo el módulo `wlan`.
 - El ZIP AnyKernel3 pasó `unzip -t` y contiene `META-INF/`, `anykernel.sh`, `tools/` (incluido el binario MagiskBoot v30.7 ARM32 fijado), `Image`, `dt.img`, `LICENSE` y la configuración de dispositivo (`device.name1=pettyl`); no contiene `zImage`.
@@ -240,7 +242,7 @@ Comprueba `SHA256SUMS`, la estructura del ZIP, que el ZIP incluya el `Image` cru
 - La carga de `pronto_wlan.ko` stock marca el kernel como tainted y depende de la ruta de compatibilidad de CRC; las diferencias de ABI privada siguen siendo un riesgo.
 - El control SELinux en caliente requiere root y salta intencionalmente la comprobación `SETENFORCE` de la política; mantén el modo enforcing salvo que tengas una necesidad concreta.
 - El perfil Wi-Fi no se guarda en almacenamiento persistente y vuelve a `balanced` al reiniciar.
-- Los gobernadores térmicos adicionales y el soporte térmico de CPU dependen de las zonas térmicas y drivers cpufreq presentes en el kernel/DTB stock de este dispositivo.
+- La configuración térmica y de CPU vuelve a ser la stock (sin `CONFIG_CPU_THERMAL`, sin emulación térmica y con gobernador `performance` por defecto) para reducir riesgos de arranque; los perfiles Wi-Fi siguen disponibles mediante `/sys/kernel/kenkernel/wifi_profile`.
 - El ZIP flasheable modifica solo la imagen `boot` y no incluye módulos de kernel; los módulos del fabricante permanecen en `/vendor`/`/system`.
 
 ## Créditos y licencia
