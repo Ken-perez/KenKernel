@@ -40,7 +40,9 @@ PATCH_VBMETA_FLAG=auto;
 # boot install
 dump_boot;
 
-# Keep the stock ramdisk, cmdline and vendor module layout intact.
-# KenKernel only replaces the zImage and the QCDT dt.img.
+# The ZIP ships the raw ARM kernel Image (not zImage) and the QCDT dt.img.
+# Pinned MagiskBoot v30.7 (tools/magiskboot) recompresses Image into the stock
+# pettyl zImage wrapper (original stub + gzip payload + 60-byte tail) on repack.
+# The stock ramdisk, cmdline and vendor module layout stay intact.
 write_boot;
 ## end boot install

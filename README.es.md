@@ -4,7 +4,9 @@ Kernel Linux **3.18.71-KenKernel** personalizado para el **Motorola Moto E5 Play
 
 [Read in English](README.md)
 
-> **Estado / advertencia:** el kernel compila y las comprobaciones de build, configuración, símbolos de módulos, DTB y ZIP están completadas. **No** se ha probado el arranque en un teléfono físico en este entorno. Flashear un kernel personalizado puede impedir que el dispositivo arranque o romper componentes del fabricante. Haz una copia de seguridad de tu partición `boot` y conserva una imagen de firmware/recovery stock antes de flashear.
+> **Estado / advertencia:** el kernel compila y las comprobaciones de build, configuración, símbolos de módulos, DTB, ZIP y reempaquetado de la imagen de arranque están completadas. **No** se ha probado el arranque en un teléfono físico en este entorno. Flashear un kernel personalizado puede impedir que el dispositivo arranque o romper componentes del fabricante. Haz una copia de seguridad de tu partición `boot` y conserva una imagen de firmware/recovery stock antes de flashear.
+>
+> **Corrección de empaquetado (2026-12-26):** el primer ZIP de AnyKernel3 falló en OrangeFox con `Splitting image failed. Aborting...` porque el `magiskboot` de Magisk v31.1 incluido rechaza el `zImage` stock de `pettyl` (`invalid gzip header`). Los assets de la release se reconstruyeron con el `magiskboot` de Magisk v30.7 de AnyKernel3 y ahora incluyen el `Image` crudo del kernel, que MagiskBoot recomprime dentro del envoltorio zImage stock. Vuelve a descargar el ZIP si lo obtuviste antes de esta corrección y verifícalo con `SHA256SUMS` (ver [Solución de problemas](#solución-de-problemas)).
 
 ## Características
 
@@ -24,14 +26,16 @@ La release se publica en GitHub con el título **KenKernel** (etiqueta `v1.0.0-K
 
 | Asset | Propósito |
 | --- | --- |
-| `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` | ZIP AnyKernel3 flasheable para `pettyl` (TWRP/recovery personalizado o Kernel Flasher) |
-| `KenKernel-v1.0.0-pettyl-zImage` | Imagen de kernel ARM cruda (`out/arch/arm/boot/zImage`) |
+| `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` | ZIP AnyKernel3 flasheable para `pettyl` (OrangeFox/TWRP/recovery personalizado o Kernel Flasher); incluye `Image` crudo, `dt.img` y MagiskBoot v30.7 fijado |
+| `KenKernel-v1.0.0-pettyl-zImage` | `zImage` ARM compilado (`out/arch/arm/boot/zImage`) para inspección/uso manual |
 | `KenKernel-v1.0.0-pettyl-dt.img` | Imagen QCDT de device-tree (ver nota de DTB abajo) |
 | `KenKernel-v1.0.0-pettyl_defconfig` | Configuración completa usada en la compilación |
 | `SHA256SUMS` | Sumas SHA-256 de los archivos anteriores |
 | Archivos fuente de GitHub | Código fuente completo en la etiqueta de release: kernel, scripts de compilación y documentación |
 
 La página de la release está en <https://github.com/elmendezz/KenKernel/releases>.
+
+El ZIP flasheable **no** contiene `zImage`: incluye el `Image` ARM crudo (`out/arch/arm/boot/Image`) más `dt.img`, y su MagiskBoot v30.7 incluido (fijado desde el commit `dca9dc3` de AnyKernel3, SHA-256 `0b19472b291ce9033c29a83155ff4c1b18be9d1d17d901d63e50f57436378762`) recomprime `Image` dentro del envoltorio zImage stock de `pettyl` (stub original + carga gzip + cola de 60 bytes) durante la instalación. Pasar un `zImage` ya compilado a la ruta de repack zImage de MagiskBoot lo envolvería en una segunda capa gzip y produciría un kernel que no arranca.
 
 ## Instalación
 
@@ -41,7 +45,7 @@ La página de la release está en <https://github.com/elmendezz/KenKernel/releas
    ```
    Conserva también el firmware stock o una imagen `boot` que funcione para restaurarla con fastboot/recovery.
 2. Copia `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` al dispositivo.
-3. Arranca en un recovery personalizado (por ejemplo TWRP) o usa una app de flasheo de kernels compatible con AnyKernel3, selecciona el ZIP y flashea. El ZIP comprueba el nombre de dispositivo (`pettyl`), está hecho para la partición `boot` A-only (`/dev/block/bootdevice/by-name/boot`) y solo reemplaza el `zImage` del kernel y `dt.img`; conserva el ramdisk, la línea de comandos y los módulos del fabricante existentes.
+3. Arranca en un recovery personalizado (por ejemplo OrangeFox o TWRP) o usa una app de flasheo de kernels compatible con AnyKernel3, selecciona el ZIP y flashea. El ZIP comprueba el nombre de dispositivo (`pettyl`), está hecho para la partición `boot` A-only (`/dev/block/bootdevice/by-name/boot`) y solo reemplaza el kernel y `dt.img`; conserva el ramdisk, la línea de comandos y los módulos del fabricante existentes. Reconstruye la sección del kernel desde el `Image` crudo dentro del envoltorio zImage stock usando MagiskBoot v30.7 fijado.
 4. Reinicia. Verifica el kernel y los controles en caliente:
    ```sh
    uname -r
@@ -52,6 +56,25 @@ La página de la release está en <https://github.com/elmendezz/KenKernel/releas
    su -c 'dmesg | grep -i kenkernel'
    ```
 5. Para desinstalar, flashea la imagen `boot` de tu copia de seguridad o restaura la imagen `boot` stock del firmware con fastboot/recovery.
+
+## Solución de problemas
+
+### `Splitting image failed. Aborting...` en recovery
+
+El primer `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` publicado incluía el `magiskboot` de Magisk v31.1, que falla al analizar la imagen de arranque stock de `pettyl`:
+
+```text
+ZIMAGE_KERNEL
+KERNEL_FMT      [gzip]
+invalid gzip header
+```
+
+AnyKernel3 aborta entonces con `Splitting image failed. Aborting...` antes de escribir nada en la partición `boot`, así que la imagen de arranque anterior queda intacta. El ZIP de la release se reconstruyó el 2026-12-26 con:
+
+- `kenkernel/anykernel3/tools/magiskboot` del commit `dca9dc3` de AnyKernel3 (Magisk v30.7 ARM32, SHA-256 `0b19472b291ce9033c29a83155ff4c1b18be9d1d17d901d63e50f57436378762`), que desempaqueta y reempaqueta correctamente la imagen `boot` stock de `pettyl`.
+- El `Image` crudo del kernel (`out/arch/arm/boot/Image`) en lugar de `zImage` dentro del ZIP, como requiere la ruta de repack `ZIMAGE_KERNEL` de MagiskBoot.
+
+Si tu ZIP tiene un SHA-256 distinto al que aparece en `SHA256SUMS`, vuelve a descargarlo. Si el flasheo sigue fallando, comprueba que el nombre de dispositivo es `pettyl` y comparte el log del recovery.
 
 ## Controles en caliente: `/sys/kernel/kenkernel`
 
@@ -147,7 +170,7 @@ export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
 ./kenkernel/scripts/package-anykernel.sh
 ```
 
-`build-kenkernel.sh` ejecuta `kenkernel_pettyl_defconfig` y compila `zImage` en `out/` con `KBUILD_BUILD_USER=kenkernel`, `KBUILD_BUILD_HOST=github-actions`, `KBUILD_BUILD_TIMESTAMP="2026-12-26 12:00:00 UTC"` y `KBUILD_BUILD_VERSION=1` (todo se puede sobrescribir con variables de entorno). `package-anykernel.sh` crea el ZIP flasheable y los artefactos crudos/checksums en `kenkernel/dist/`.
+`build-kenkernel.sh` ejecuta `kenkernel_pettyl_defconfig` y compila `zImage` (y el `Image` crudo) en `out/` con `KBUILD_BUILD_USER=kenkernel`, `KBUILD_BUILD_HOST=github-actions`, `KBUILD_BUILD_TIMESTAMP="2026-12-26 12:00:00 UTC"` y `KBUILD_BUILD_VERSION=1` (todo se puede sobrescribir con variables de entorno). `package-anykernel.sh` incluye el `Image` crudo (`out/arch/arm/boot/Image`) y `dt.img` en el ZIP flasheable y crea los artefactos crudos de la release (`zImage`, `dt.img`, `defconfig`) y `SHA256SUMS` en `kenkernel/dist/`.
 
 Comandos manuales útiles:
 
@@ -173,7 +196,7 @@ scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU
   - `security/selinux/selinuxfs.c` — helper de modo SELinux en caliente.
   - `net/wireless/core.c` — implementación de perfiles Wi-Fi cfg80211 y puntos de enganche.
   - `kernel/module.c` — ruta de compatibilidad de CRC limitada a `wlan`/`pronto_wlan` stock.
-  - `kenkernel/` — plantilla AnyKernel3, `dt.img` precompilado, scripts de compilación/empaquetado.
+  - `kenkernel/` — plantilla de empaquetado AnyKernel3 con MagiskBoot v30.7 ARM32 fijado, `dt.img` precompilado, scripts de compilación/empaquetado.
 - Los workflows obsoletos de mantenimiento del espejo bajo `.github/workflows/` (helpers de clonado/movimiento del repositorio) no se incluyen en el árbol publicado de KenKernel.
 
 ### Nota sobre DTB / `dt.img`
@@ -186,12 +209,14 @@ scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU
 - La configuración embebida en `zImage` (`scripts/extract-ikconfig`) confirma todas las características pedidas: `RD_GZIP/BZIP2/LZMA/XZ/LZO/LZ4=y`, gobernadores térmicos, `CPU_THERMAL=y`, `THERMAL_EMULATION=y`, `interactive` por defecto, los seis gobernadores, `SECURITY_SELINUX_BOOTPARAM=y`, `SECURITY_SELINUX_DEVELOP=y`, `KENKERNEL_LIVE=y`, `CONFIG_LOCALVERSION="-KenKernel"`.
 - `vmlinux` contiene los símbolos `kenkernel_*` y las cadenas sysfs (`/sys/kernel/kenkernel`, `selinux_mode`, `wifi_profile`).
 - Inventario de CRC del módulo stock: 289 registros, 174 coinciden, 115 difieren, 0 ausentes; la ruta de compatibilidad cubre solo el módulo `wlan`.
-- El ZIP AnyKernel3 pasó `unzip -t` y contiene `META-INF/`, `anykernel.sh`, `tools/`, `zImage`, `dt.img`, `LICENSE` y la configuración de dispositivo (`device.name1=pettyl`).
+- El ZIP AnyKernel3 pasó `unzip -t` y contiene `META-INF/`, `anykernel.sh`, `tools/` (incluido el binario MagiskBoot v30.7 ARM32 fijado), `Image`, `dt.img`, `LICENSE` y la configuración de dispositivo (`device.name1=pettyl`); no contiene `zImage`.
+- Prueba de reempaquetado de extremo a extremo contra la `boot.img` stock real de `pettyl` (16.777.216 bytes, SHA-256 `a776a545069435fe1564395d643e5a252e4d11c0f40ee2428869b12b39ea182a`) con MagiskBoot v30.7 (x86_64 y el binario ARM32 incluido bajo QEMU): produjo una `boot-new.img` de 16.777.216 bytes que pasa `magiskboot verify`; los campos de cabecera (direcciones de kernel/ramdisk, tags, tamaño de página, tamaño de extra, versión de OS, cmdline) no cambian; la sección del kernel conserva el stub y la cola de 60 bytes del zImage stock con un flujo gzip que descomprime al `Image` compilado (`sha256 5670f8e5c8becfaceac65728ceb9426e86597c1893d5590d690c491daf558f63`), relleno de ceros hasta el tamaño zImage original, el tamaño de 4 bytes del Image crudo y la cola stock; `extra` es idéntico byte a byte a `dt.img`; el árbol del ramdisk conserva entradas, modos y contenidos stock; y el ID SHA-1 de la cabecera de arranque es válido.
+- Se reprodujo el fallo original con la `boot.img` stock y el `magiskboot` de Magisk v31.1 (`invalid gzip header`), confirmando que hacen falta tanto fijar MagiskBoot v30.7 como incluir el `Image` crudo.
 - Las sumas SHA-256 se generan en `SHA256SUMS` durante el empaquetado.
 
 ## Limitaciones conocidas
 
-- **Aún sin prueba en hardware físico:** no se han verificado en un Moto E5 Play Go el arranque, pantalla, táctil, telefonía, Wi-Fi, comportamiento térmico ni la política SELinux.
+- **Aún sin prueba en hardware físico:** la imagen `boot` reempaquetada se ha validado a nivel de archivo y con herramientas de host/QEMU, pero no se han verificado en un Moto E5 Play Go el arranque, pantalla, táctil, telefonía, Wi-Fi, comportamiento térmico ni la política SELinux.
 - La carga de `pronto_wlan.ko` stock marca el kernel como tainted y depende de la ruta de compatibilidad de CRC; las diferencias de ABI privada siguen siendo un riesgo.
 - El control SELinux en caliente requiere root y salta intencionalmente la comprobación `SETENFORCE` de la política; mantén el modo enforcing salvo que tengas una necesidad concreta.
 - El perfil Wi-Fi no se guarda en almacenamiento persistente y vuelve a `balanced` al reiniciar.

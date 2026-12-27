@@ -4,7 +4,9 @@ Custom Linux **3.18.71-KenKernel** kernel for the **Motorola Moto E5 Play Go** (
 
 [Leer en español](README.es.md)
 
-> **Status / warning:** The kernel compiles and the build, configuration, module-symbol, DTB and ZIP checks are complete. It has **not** been boot-tested on a physical phone in this environment. Flashing a custom kernel can prevent the device from booting or break vendor components. Back up your `boot` partition and keep a stock firmware/recovery image before flashing.
+> **Status / warning:** The kernel compiles and the build, configuration, module-symbol, DTB, ZIP and boot-image repack checks are complete. It has **not** been boot-tested on a physical phone in this environment. Flashing a custom kernel can prevent the device from booting or break vendor components. Back up your `boot` partition and keep a stock firmware/recovery image before flashing.
+>
+> **Packaging fix (2026-12-26):** the first upload of the AnyKernel3 ZIP failed in OrangeFox with `Splitting image failed. Aborting...` because the bundled Magisk v31.1 `magiskboot` rejects the stock `pettyl` zImage (`invalid gzip header`). The release assets were rebuilt with AnyKernel3's Magisk v30.7 `magiskboot` and now ship the raw kernel `Image`, which MagiskBoot recompresses into the stock zImage wrapper. Re-download the ZIP if you got it before this fix and verify it against `SHA256SUMS` (see [Troubleshooting](#troubleshooting)).
 
 ## Features
 
@@ -24,14 +26,16 @@ The release is published on GitHub with the title **KenKernel** (tag `v1.0.0-Ken
 
 | Asset | Purpose |
 | --- | --- |
-| `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` | Flashable AnyKernel3 ZIP for `pettyl` (TWRP/custom recovery or Kernel Flasher) |
-| `KenKernel-v1.0.0-pettyl-zImage` | Raw ARM kernel image (`out/arch/arm/boot/zImage`) |
+| `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` | Flashable AnyKernel3 ZIP for `pettyl` (OrangeFox/TWRP/custom recovery or Kernel Flasher); ships raw `Image`, `dt.img` and pinned MagiskBoot v30.7 |
+| `KenKernel-v1.0.0-pettyl-zImage` | Built ARM kernel `zImage` (`out/arch/arm/boot/zImage`) for inspection/manual use |
 | `KenKernel-v1.0.0-pettyl-dt.img` | QCDT device-tree image (see DTB note below) |
 | `KenKernel-v1.0.0-pettyl_defconfig` | Full kernel configuration used for the build |
 | `SHA256SUMS` | SHA-256 checksums for the files above |
 | GitHub source archives | Complete source at the release tag, including kernel, build scripts and docs |
 
 The release page is at <https://github.com/elmendezz/KenKernel/releases>.
+
+The flashable ZIP does **not** contain `zImage`: it ships the raw ARM kernel `Image` (`out/arch/arm/boot/Image`) plus `dt.img`, and its bundled MagiskBoot v30.7 (pinned from AnyKernel3 commit `dca9dc3`, SHA-256 `0b19472b291ce9033c29a83155ff4c1b18be9d1d17d901d63e50f57436378762`) recompresses `Image` into the stock `pettyl` zImage wrapper (original stub + gzip payload + 60-byte tail) during installation. Passing a pre-built `zImage` to MagiskBoot's zImage repack path would wrap it in a second gzip layer and produce an unbootable kernel.
 
 ## Installation
 
@@ -41,7 +45,7 @@ The release page is at <https://github.com/elmendezz/KenKernel/releases>.
    ```
    Also keep the stock firmware or a known-good boot image so you can restore it with fastboot/recovery.
 2. Copy `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` to the device.
-3. Boot into a custom recovery (for example TWRP) or use a kernel flashing app that supports AnyKernel3, choose the ZIP and flash it. The ZIP checks the device codename (`pettyl`), is made for the A-only `boot` partition (`/dev/block/bootdevice/by-name/boot`), and only replaces the kernel `zImage` and `dt.img`; it keeps the existing ramdisk, command line and vendor modules.
+3. Boot into a custom recovery (for example OrangeFox or TWRP) or use a kernel flashing app that supports AnyKernel3, choose the ZIP and flash it. The ZIP checks the device codename (`pettyl`), is made for the A-only `boot` partition (`/dev/block/bootdevice/by-name/boot`), and only replaces the kernel and `dt.img`; it keeps the existing ramdisk, command line and vendor modules. It rebuilds the kernel section from the raw `Image` inside the stock zImage wrapper using the pinned MagiskBoot v30.7.
 4. Reboot. Verify the kernel and live controls:
    ```sh
    uname -r
@@ -52,6 +56,25 @@ The release page is at <https://github.com/elmendezz/KenKernel/releases>.
    su -c 'dmesg | grep -i kenkernel'
    ```
 5. To uninstall, flash your backed-up `boot` image or restore the stock boot image from firmware with fastboot/recovery.
+
+## Troubleshooting
+
+### `Splitting image failed. Aborting...` in recovery
+
+The initial `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` upload bundled Magisk v31.1's `magiskboot`, which fails to parse the stock `pettyl` boot image:
+
+```text
+ZIMAGE_KERNEL
+KERNEL_FMT      [gzip]
+invalid gzip header
+```
+
+AnyKernel3 then aborts with `Splitting image failed. Aborting...` before writing anything to the `boot` partition, so the previous boot image stays intact. The release ZIP was rebuilt on 2026-12-26 with:
+
+- `kenkernel/anykernel3/tools/magiskboot` from AnyKernel3 commit `dca9dc3` (Magisk v30.7 ARM32, SHA-256 `0b19472b291ce9033c29a83155ff4c1b18be9d1d17d901d63e50f57436378762`), which unpacks and repacks the stock `pettyl` boot image correctly.
+- The raw kernel `Image` (`out/arch/arm/boot/Image`) instead of `zImage` in the ZIP, as required by MagiskBoot's `ZIMAGE_KERNEL` repack path.
+
+If your ZIP has a different SHA-256 than the one listed in `SHA256SUMS`, download it again. If flashing still fails, check that the device codename is `pettyl` and share the recovery log.
 
 ## Live controls: `/sys/kernel/kenkernel`
 
@@ -147,7 +170,7 @@ export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
 ./kenkernel/scripts/package-anykernel.sh
 ```
 
-`build-kenkernel.sh` runs `kenkernel_pettyl_defconfig` and builds `zImage` into `out/` with `KBUILD_BUILD_USER=kenkernel`, `KBUILD_BUILD_HOST=github-actions`, `KBUILD_BUILD_TIMESTAMP="2026-12-26 12:00:00 UTC"` and `KBUILD_BUILD_VERSION=1` (all overridable by environment variables). `package-anykernel.sh` creates the flashable ZIP and raw artifacts/checksums under `kenkernel/dist/`.
+`build-kenkernel.sh` runs `kenkernel_pettyl_defconfig` and builds `zImage` (and the raw `Image`) into `out/` with `KBUILD_BUILD_USER=kenkernel`, `KBUILD_BUILD_HOST=github-actions`, `KBUILD_BUILD_TIMESTAMP="2026-12-26 12:00:00 UTC"` and `KBUILD_BUILD_VERSION=1` (all overridable by environment variables). `package-anykernel.sh` stages the raw `Image` (`out/arch/arm/boot/Image`) and `dt.img` into the flashable ZIP and creates the raw release artifacts (`zImage`, `dt.img`, `defconfig`) and `SHA256SUMS` under `kenkernel/dist/`.
 
 Useful manual commands:
 
@@ -173,7 +196,7 @@ scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU
   - `security/selinux/selinuxfs.c` — live SELinux mode helper.
   - `net/wireless/core.c` — cfg80211 Wi-Fi profile implementation and hook points.
   - `kernel/module.c` — targeted stock `wlan`/`pronto_wlan` CRC compatibility shim.
-  - `kenkernel/` — AnyKernel3 packaging template, prebuilt `dt.img`, build/package scripts.
+  - `kenkernel/` — AnyKernel3 packaging template with pinned MagiskBoot v30.7 ARM32, prebuilt `dt.img`, build/package scripts.
 - The obsolete mirror-maintenance workflows under `.github/workflows/` (repository cloning/moving helpers) are not included in the published KenKernel tree.
 
 ### DTB / `dt.img` note
@@ -186,12 +209,14 @@ scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU
 - Embedded config in `zImage` (`scripts/extract-ikconfig`) confirms all requested features: `RD_GZIP/BZIP2/LZMA/XZ/LZO/LZ4=y`, thermal governors, `CPU_THERMAL=y`, `THERMAL_EMULATION=y`, default `interactive`, all six governors, `SECURITY_SELINUX_BOOTPARAM=y`, `SECURITY_SELINUX_DEVELOP=y`, `KENKERNEL_LIVE=y`, `CONFIG_LOCALVERSION="-KenKernel"`.
 - `vmlinux` contains the `kenkernel_*` symbols and sysfs strings (`/sys/kernel/kenkernel`, `selinux_mode`, `wifi_profile`).
 - Stock module CRC inventory: 289 records, 174 matching, 115 mismatching, 0 missing; the compatibility shim covers only the `wlan` module.
-- AnyKernel3 ZIP passed `unzip -t` and contains `META-INF/`, `anykernel.sh`, `tools/`, `zImage`, `dt.img`, `LICENSE` and the device configuration (`device.name1=pettyl`).
+- AnyKernel3 ZIP passed `unzip -t` and contains `META-INF/`, `anykernel.sh`, `tools/` (including the pinned MagiskBoot v30.7 ARM32 binary), `Image`, `dt.img`, `LICENSE` and the device configuration (`device.name1=pettyl`); it does not contain `zImage`.
+- End-to-end repack test against the real stock `pettyl` `boot.img` (16,777,216 bytes, SHA-256 `a776a545069435fe1564395d643e5a252e4d11c0f40ee2428869b12b39ea182a`) with MagiskBoot v30.7 (x86_64 and the shipped ARM32 binary under QEMU) produced a 16,777,216-byte `boot-new.img` that passes `magiskboot verify`: header fields (kernel/ramdisk addresses, tags, page size, extra size, OS version, cmdline) are unchanged; the kernel section keeps the stock zImage stub and 60-byte tail with a gzip stream that decompresses to the built `Image` (`sha256 5670f8e5c8becfaceac65728ceb9426e86597c1893d5590d690c491daf558f63`), zero padding to the original zImage size, the 4-byte raw Image size and the stock tail; `extra` is byte-identical to `dt.img`; the repacked ramdisk keeps the stock entries, modes and contents; and the boot header SHA-1 ID is valid.
+- Reproduced the original failure with the stock `boot.img` and Magisk v31.1 `magiskboot` (`invalid gzip header`), confirming that both pinning MagiskBoot v30.7 and shipping raw `Image` are required.
 - SHA-256 checksums are generated in `SHA256SUMS` during packaging.
 
 ## Known limitations
 
-- **No physical hardware test yet:** booting, display, touch, cellular, Wi-Fi, thermal behavior and SELinux policy behavior have not been verified on a Moto E5 Play Go.
+- **No physical hardware test yet:** the repacked boot image has been validated at file level and with host/QEMU tools, but booting, display, touch, cellular, Wi-Fi, thermal behavior and SELinux policy behavior have not been verified on a Moto E5 Play Go.
 - Stock `pronto_wlan.ko` loading taints the kernel and depends on the CRC compatibility shim; private ABI differences remain a risk.
 - The live SELinux control requires root and intentionally bypasses the policy `SETENFORCE` check; keep enforcing mode unless you have a specific need.
 - The Wi-Fi profile is not stored in persistent storage and resets to `balanced` on reboot.

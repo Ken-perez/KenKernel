@@ -7,12 +7,17 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 : "${VERSION:=1.0.0}"
 : "${DIST:=$ROOT/kenkernel/dist}"
 ZIMAGE="$OUT/arch/arm/boot/zImage"
+IMAGE="$OUT/arch/arm/boot/Image"
 DTIMG="$ROOT/kenkernel/prebuilt/dt.img"
 DEFCONFIG="$ROOT/arch/arm/configs/kenkernel_pettyl_defconfig"
 AK3="$ROOT/kenkernel/anykernel3"
 
 if [ ! -f "$ZIMAGE" ]; then
 	echo "Missing $ZIMAGE; build the kernel first." >&2
+	exit 1
+fi
+if [ ! -f "$IMAGE" ]; then
+	echo "Missing $IMAGE; build the kernel first." >&2
 	exit 1
 fi
 if [ ! -f "$DTIMG" ]; then
@@ -29,14 +34,17 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
 cp -a "$AK3/." "$STAGE/"
-cp -f "$ZIMAGE" "$STAGE/zImage"
+# Ship the raw ARM Image, not zImage: MagiskBoot repacks Image into the stock
+# pettyl zImage wrapper (stub + gzip + tail), whereas passing zImage would
+# wrap it in a second gzip layer and produce an unbootable kernel.
+cp -f "$IMAGE" "$STAGE/Image"
 cp -f "$DTIMG" "$STAGE/dt.img"
 
 ZIP="$DIST/KenKernel-v${VERSION}-pettyl-AnyKernel3.zip"
 rm -f "$ZIP"
 (
 	cd "$STAGE"
-	zip -r9 "$ZIP" META-INF anykernel.sh tools modules ramdisk patch zImage dt.img LICENSE >/dev/null
+	zip -r9 "$ZIP" META-INF anykernel.sh tools modules ramdisk patch Image dt.img LICENSE >/dev/null
 )
 
 # Raw artifacts for manual boot image building and inspection.
