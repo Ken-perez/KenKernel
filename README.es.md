@@ -1,0 +1,206 @@
+# KenKernel
+
+Kernel Linux **3.18.71-KenKernel** personalizado para el **Motorola Moto E5 Play Go** (`pettyl`, MSM8917/MSM8937), basado en el código público de Motorola para `oreo-8.1.0-release-pettyl`.
+
+[Read in English](README.md)
+
+> **Estado / advertencia:** el kernel compila y las comprobaciones de build, configuración, símbolos de módulos, DTB y ZIP están completadas. **No** se ha probado el arranque en un teléfono físico en este entorno. Flashear un kernel personalizado puede impedir que el dispositivo arranque o romper componentes del fabricante. Haz una copia de seguridad de tu partición `boot` y conserva una imagen de firmware/recovery stock antes de flashear.
+
+## Características
+
+| Característica | Qué añade / habilita KenKernel |
+| --- | --- |
+| Kernel base | Linux 3.18.71, `3.18.71-KenKernel`, compilado con ARM GNU Toolchain 8.3-2019.03 (`arm-linux-gnueabi-`) |
+| Compresión de ramdisk | Descompresión de initramfs/initrd del kernel para **gzip, bzip2, lzma, xz, lzo y lz4** (`CONFIG_RD_GZIP/BZIP2/LZMA/XZ/LZO/LZ4=y`, además de `CONFIG_DECOMPRESS_*`) |
+| Soporte térmico | Mantiene `CONFIG_THERMAL`/`CONFIG_THERMAL_OF` y `step_wise`; añade `fair_share`, `bang_bang`, `user_space`, `power_allocator`, `CONFIG_CPU_THERMAL=y` y `CONFIG_THERMAL_EMULATION=y` |
+| Gobernadores de CPU | Los seis integrados: `performance`, `powersave`, `userspace`, `ondemand`, `interactive`, `conservative`; gobernador por defecto cambiado de `performance` a **`interactive`** |
+| Perfiles Wi-Fi | Perfiles en caliente `balanced`, `powersave` y `performance` para interfaces cfg80211 station/P2P-client mediante `/sys/kernel/kenkernel/wifi_profile` |
+| Cambio de SELinux en caliente | Control solo-root `/sys/kernel/kenkernel/selinux_mode` para alternar entre enforcing y permissive en tiempo de ejecución sin la comprobación de permiso `SETENFORCE` de la política; `/sys/fs/selinux/enforce` estándar se mantiene intacto |
+| Compatibilidad con WLAN stock | Ruta de compatibilidad muy específica para discrepancias de CRC del módulo stock `pronto_wlan.ko` (ver advertencia abajo) |
+
+## Artefactos de la Release
+
+La release se publica en GitHub con el título **KenKernel** (etiqueta `v1.0.0-KenKernel`). Assets:
+
+| Asset | Propósito |
+| --- | --- |
+| `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` | ZIP AnyKernel3 flasheable para `pettyl` (TWRP/recovery personalizado o Kernel Flasher) |
+| `KenKernel-v1.0.0-pettyl-zImage` | Imagen de kernel ARM cruda (`out/arch/arm/boot/zImage`) |
+| `KenKernel-v1.0.0-pettyl-dt.img` | Imagen QCDT de device-tree (ver nota de DTB abajo) |
+| `KenKernel-v1.0.0-pettyl_defconfig` | Configuración completa usada en la compilación |
+| `SHA256SUMS` | Sumas SHA-256 de los archivos anteriores |
+| Archivos fuente de GitHub | Código fuente completo en la etiqueta de release: kernel, scripts de compilación y documentación |
+
+La página de la release está en <https://github.com/elmendezz/KenKernel/releases>.
+
+## Instalación
+
+1. **Haz una copia de seguridad** de tu partición `boot`/firmware actual. En el teléfono, con root, normalmente:
+   ```sh
+   su -c 'dd if=/dev/block/bootdevice/by-name/boot of=/sdcard/boot-backup.img'
+   ```
+   Conserva también el firmware stock o una imagen `boot` que funcione para restaurarla con fastboot/recovery.
+2. Copia `KenKernel-v1.0.0-pettyl-AnyKernel3.zip` al dispositivo.
+3. Arranca en un recovery personalizado (por ejemplo TWRP) o usa una app de flasheo de kernels compatible con AnyKernel3, selecciona el ZIP y flashea. El ZIP comprueba el nombre de dispositivo (`pettyl`), está hecho para la partición `boot` A-only (`/dev/block/bootdevice/by-name/boot`) y solo reemplaza el `zImage` del kernel y `dt.img`; conserva el ramdisk, la línea de comandos y los módulos del fabricante existentes.
+4. Reinicia. Verifica el kernel y los controles en caliente:
+   ```sh
+   uname -r
+   # 3.18.71-KenKernel
+   su -c 'ls -l /sys/kernel/kenkernel'
+   su -c 'cat /sys/kernel/kenkernel/version'
+   # 1.0.0
+   su -c 'dmesg | grep -i kenkernel'
+   ```
+5. Para desinstalar, flashea la imagen `boot` de tu copia de seguridad o restaura la imagen `boot` stock del firmware con fastboot/recovery.
+
+## Controles en caliente: `/sys/kernel/kenkernel`
+
+El kernel registra un pequeño directorio sysfs mediante `CONFIG_KENKERNEL_LIVE=y` (`late_initcall`):
+
+| Archivo | Modo | Lectura | Escritura |
+| --- | --- | --- | --- |
+| `version` | `0444` | `1.0.0` | Solo lectura |
+| `selinux_mode` | `0644` | `enforcing` o `permissive` | `1`/`enforcing`/`enforce`, `0`/`permissive`/`permit`, `toggle` |
+| `wifi_profile` | `0644` | `balanced`, `powersave` o `performance` | Nombre/alias de perfil o `0`/`1`/`2` |
+
+Todas las escrituras son **solo para root** (`0644`, propietario `root`). Los valores se recortan de espacios y se comparan sin distinguir mayúsculas/minúsculas. Los cambios se registran con el prefijo `kenkernel:` en el log del kernel.
+
+### Cambio de SELinux en caliente
+
+```sh
+su -c 'cat /sys/kernel/kenkernel/selinux_mode'
+su -c 'echo permissive > /sys/kernel/kenkernel/selinux_mode'
+su -c 'echo enforcing  > /sys/kernel/kenkernel/selinux_mode'
+su -c 'echo toggle     > /sys/kernel/kenkernel/selinux_mode'
+```
+
+- Implementado sobre el soporte existente `CONFIG_SECURITY_SELINUX_DEVELOP=y`. También están habilitados `CONFIG_SECURITY_SELINUX_BOOTPARAM=y` y `CONFIG_SECURITY_SELINUX_BOOTPARAM_VALUE=1`, por lo que los parámetros de arranque `selinux=0/1` están disponibles y SELinux arranca habilitado por defecto; el estado enforcing inicial sigue controlado por el parámetro `enforcing=` de arranque/init de Android.
+- El helper actualiza `selinux_enforcing` y realiza los mismos efectos secundarios que la escritura estándar de enforce de SELinux: registro de auditoría (`AUDIT_MAC_STATUS`), reinicio de la caché AVC al entrar en enforcing, notificación netlink de SELinux y actualización del estado de selinuxfs.
+- A diferencia de escribir en `/sys/fs/selinux/enforce`, este helper sysfs solo-root **no requiere el permiso `SETENFORCE` de la política SELinux**. Trátalo como un bypass administrativo explícito: úsalo solo en un dispositivo que controles y conociendo el impacto de seguridad de ejecutar en permissive.
+- El control estándar `/sys/fs/selinux/enforce` sigue disponible y sin cambios.
+
+### Perfiles de energía Wi-Fi
+
+```sh
+su -c 'cat /sys/kernel/kenkernel/wifi_profile'
+su -c 'echo balanced    > /sys/kernel/kenkernel/wifi_profile'
+su -c 'echo powersave   > /sys/kernel/kenkernel/wifi_profile'
+su -c 'echo performance > /sys/kernel/kenkernel/wifi_profile'
+```
+
+| Perfil | Numérico / alias | `power_save` pasado al driver | `ps_timeout` |
+| --- | --- | --- | --- |
+| `balanced` (por defecto al arrancar) | `0`, `default` | activado (`true`) | `-1` (timeout del driver/por defecto) |
+| `powersave` | `1`, `power-save`, `power_save`, `save` | activado (`true`) | `500` ms |
+| `performance` | `2`, `perf` | desactivado (`false`) | `-1` |
+
+- El perfil está implementado en cfg80211 (`net/wireless/core.c`). Escribir un perfil actualiza todas las interfaces cfg80211 `STATION` y `P2P_CLIENT` que tienen `net_device`; para las interfaces activas llama inmediatamente a la operación `set_power_mgmt` del driver (bajo `rtnl_lock`). Las interfaces desactivadas reciben el perfil en su siguiente `NETDEV_UP`.
+- La selección se mantiene solo en memoria y vuelve a `balanced` tras reiniciar; no persiste entre reinicios.
+- Solo afecta a drivers cfg80211 que implementan `set_power_mgmt` (el driver stock `pronto_wlan`/`wlan` es cfg80211). Si falla una llamada del driver, la escritura devuelve `-EIO` y se registra el error; algunos perfiles pueden no estar soportados por ciertas combinaciones driver/firmware.
+
+## Compatibilidad con el módulo WLAN stock
+
+El firmware stock del Moto E5 Play Go incluye un módulo propietario `pronto_wlan.ko` (nombre de módulo ELF `wlan`) compilado contra un kernel stock **privado**:
+
+```text
+Linux version 3.18.71-perf-g7e74af04b65b-04212-g247d1e567ef3
+(hudsoncm@ilclbld156) (gcc version 4.8 (GCC)) #1 SMP PREEMPT Fri Jun 26 01:18:48 CDT 2020
+```
+
+El código público `oreo-8.1.0-release-pettyl` no reproduce los CRC de genksyms del kernel stock privado. En nuestra compilación:
+
+- El módulo stock tiene 289 registros `__versions` (incluido `module_layout`).
+- Los 289 símbolos existen en la tabla de exportaciones de KenKernel (`out/Module.symvers`: 9.085 exportaciones; no falta ningún símbolo).
+- **174 CRC coinciden y 115 difieren** (por ejemplo `module_layout`: stock `0xe7a9cdfd` frente a KenKernel `0xb09bf70e`). Al comparar layouts de estructuras en el desensamblado se vio que la discrepancia proviene de cambios de tipos privados de Motorola anidados recursivamente, no de un símbolo ausente.
+
+Para permitir que cargue el módulo Wi-Fi stock, `kernel/module.c` contiene una ruta de compatibilidad deliberadamente limitada:
+
+- Solo los módulos cuyo nombre interno es `wlan` o `pronto_wlan` pueden ignorar discrepancias de CRC o versiones de símbolo ausentes.
+- El resto de módulos sigue pasando por comprobaciones estrictas de `CONFIG_MODVERSIONS`.
+- La primera discrepancia registra un aviso y marca el módulo/kernel con `TAINT_FORCED_MODULE`:
+  ```text
+  KenKernel: wlan: enabling stock WLAN module CRC compatibility (first mismatch: ...); kernel tainted
+  ```
+- **Advertencia:** saltarse los CRC no demuestra que la ABI sea segura. Si el módulo stock privado depende de un campo o layout de estructura distinto al del código público, Wi-Fi podría fallar o comportarse de forma impredecible. El código fuente no redistribuye `pronto_wlan.ko`; se usa el módulo de fabricante que ya tiene el teléfono. Si Wi-Fi es inestable, recoge el log de `dmesg` y restaura la imagen `boot` stock.
+
+## Compilar desde el código fuente
+
+### Requisitos
+
+- Linux (probado en Ubuntu 24.04 bajo WSL2), GNU make, GCC del host, bc, bison, flex, Python 3 y herramientas estándar de compilación de kernel.
+- ARM GNU Toolchain **8.3-2019.03**, `arm-linux-gnueabi-` (ARM little-endian de 32 bits). Por ejemplo:
+  ```sh
+  export CROSS_COMPILE="$HOME/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi/bin/arm-linux-gnueabi-"
+  export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
+  ```
+  El árbol incluye pequeños arreglos de compatibilidad para compilar este código 3.18 con GCC 8/Python 3/GCC del host.
+- El `dt.img` usado para empaquetar ya está en `kenkernel/prebuilt/dt.img`. Opcionalmente `make ... dtbs` genera `out/arch/arm/boot/dts/qcom/msm8917-pettyl-p0.dtb`.
+
+### Compilar y empaquetar
+
+```sh
+# desde la raíz del repositorio
+export CROSS_COMPILE="$HOME/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi/bin/arm-linux-gnueabi-"
+export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
+
+./kenkernel/scripts/build-kenkernel.sh
+./kenkernel/scripts/package-anykernel.sh
+```
+
+`build-kenkernel.sh` ejecuta `kenkernel_pettyl_defconfig` y compila `zImage` en `out/` con `KBUILD_BUILD_USER=kenkernel`, `KBUILD_BUILD_HOST=github-actions`, `KBUILD_BUILD_TIMESTAMP="2026-12-26 12:00:00 UTC"` y `KBUILD_BUILD_VERSION=1` (todo se puede sobrescribir con variables de entorno). `package-anykernel.sh` crea el ZIP flasheable y los artefactos crudos/checksums en `kenkernel/dist/`.
+
+Comandos manuales útiles:
+
+```sh
+export ARCH=arm
+export CROSS_COMPILE="$HOME/toolchains/gcc-arm-8.3-2019.03-x86_64-arm-linux-gnueabi/bin/arm-linux-gnueabi-"
+export PATH="$(dirname "$CROSS_COMPILE"):$PATH"
+export LOCALVERSION=""
+make O=out CC="${CROSS_COMPILE}gcc" kenkernel_pettyl_defconfig
+make O=out CC="${CROSS_COMPILE}gcc" -j"$(nproc)" zImage
+scripts/extract-ikconfig out/arch/arm/boot/zImage | grep -E 'KENKERNEL|RD_XZ|CPU_FREQ_DEFAULT_GOV'
+```
+
+## Procedencia del código y cambios
+
+- Repositorio base: [`elmendezz/android_kernel_motorola_pettyl`](https://github.com/elmendezz/android_kernel_motorola_pettyl), commit `c8ca6b01843be44bdbd15b2a7e5dbd1488c65675`.
+- Código original de Motorola: [`MotorolaMobilityLLC/kernel-msm`](https://github.com/MotorolaMobilityLLC/kernel-msm), rama `oreo-8.1.0-release-pettyl`, commit `4966618947cb38a2802f1052aa234006d70ed355`. El árbol del espejo y el de upstream son efectivamente el mismo código de kernel (el espejo difiere principalmente en workflows/documentación/scripts).
+- Reparación de F2FS: el espejo tenía enlaces simbólicos rotos para archivos F2FS. `fs/f2fs/`, `include/linux/f2fs_fs.h`, `include/trace/events/f2fs.h` y `Documentation/filesystems/f2fs.txt` se restauraron con archivos reales de [`motorola-kernel`](https://github.com/MotorolaMobilityLLC/motorola-kernel), rama `oreo-8.1.0-release-pettyl`, commit `dd8e437c38c5947f132bfb8f57214c79048550f3`.
+- Arreglos de compatibilidad de compilación: `arch/arm/Makefile` (`cc-option` para `CFLAGS_ABI`), `scripts/dtc/Makefile` (`-fcommon`), `scripts/gcc-wrapper.py` (Python 3), `arch/arm/include/asm/uaccess.h` (restricción de registro de `__put_user_check` con GCC 8).
+- Código y configuración nuevos de KenKernel:
+  - `arch/arm/configs/kenkernel_pettyl_defconfig` — configuración completa derivada de stock para `pettyl` con las características de KenKernel.
+  - `include/linux/kenkernel.h` y `drivers/misc/kenkernel_live.c` — cadena de versión y controles `/sys/kernel/kenkernel`; conectados en `drivers/misc/Kconfig`/`Makefile`.
+  - `security/selinux/selinuxfs.c` — helper de modo SELinux en caliente.
+  - `net/wireless/core.c` — implementación de perfiles Wi-Fi cfg80211 y puntos de enganche.
+  - `kernel/module.c` — ruta de compatibilidad de CRC limitada a `wlan`/`pronto_wlan` stock.
+  - `kenkernel/` — plantilla AnyKernel3, `dt.img` precompilado, scripts de compilación/empaquetado.
+- Los workflows obsoletos de mantenimiento del espejo bajo `.github/workflows/` (helpers de clonado/movimiento del repositorio) no se incluyen en el árbol publicado de KenKernel.
+
+### Nota sobre DTB / `dt.img`
+
+`make ... dtbs` genera `out/arch/arm/boot/dts/qcom/msm8917-pettyl-p0.dtb` (217.020 bytes). Se comprobó que este DTB es **idéntico byte a byte** al FDT en el offset `0x800` de la imagen QCDT stock (`dt.img`, 219.136 bytes). Como `dtbTool` no está en el árbol fuente, `kenkernel/prebuilt/dt.img` reutiliza el contenedor QCDT stock con ese DTB verificado; el código fuente DTS en sí no está modificado respecto al código del dispositivo.
+
+## Verificación realizada
+
+- La compilación del kernel terminó correctamente con GCC 8.3.0 (`3.18.71-KenKernel`), generando `zImage` e `Image` ARM.
+- La configuración embebida en `zImage` (`scripts/extract-ikconfig`) confirma todas las características pedidas: `RD_GZIP/BZIP2/LZMA/XZ/LZO/LZ4=y`, gobernadores térmicos, `CPU_THERMAL=y`, `THERMAL_EMULATION=y`, `interactive` por defecto, los seis gobernadores, `SECURITY_SELINUX_BOOTPARAM=y`, `SECURITY_SELINUX_DEVELOP=y`, `KENKERNEL_LIVE=y`, `CONFIG_LOCALVERSION="-KenKernel"`.
+- `vmlinux` contiene los símbolos `kenkernel_*` y las cadenas sysfs (`/sys/kernel/kenkernel`, `selinux_mode`, `wifi_profile`).
+- Inventario de CRC del módulo stock: 289 registros, 174 coinciden, 115 difieren, 0 ausentes; la ruta de compatibilidad cubre solo el módulo `wlan`.
+- El ZIP AnyKernel3 pasó `unzip -t` y contiene `META-INF/`, `anykernel.sh`, `tools/`, `zImage`, `dt.img`, `LICENSE` y la configuración de dispositivo (`device.name1=pettyl`).
+- Las sumas SHA-256 se generan en `SHA256SUMS` durante el empaquetado.
+
+## Limitaciones conocidas
+
+- **Aún sin prueba en hardware físico:** no se han verificado en un Moto E5 Play Go el arranque, pantalla, táctil, telefonía, Wi-Fi, comportamiento térmico ni la política SELinux.
+- La carga de `pronto_wlan.ko` stock marca el kernel como tainted y depende de la ruta de compatibilidad de CRC; las diferencias de ABI privada siguen siendo un riesgo.
+- El control SELinux en caliente requiere root y salta intencionalmente la comprobación `SETENFORCE` de la política; mantén el modo enforcing salvo que tengas una necesidad concreta.
+- El perfil Wi-Fi no se guarda en almacenamiento persistente y vuelve a `balanced` al reiniciar.
+- Los gobernadores térmicos adicionales y el soporte térmico de CPU dependen de las zonas térmicas y drivers cpufreq presentes en el kernel/DTB stock de este dispositivo.
+- El ZIP flasheable modifica solo la imagen `boot` y no incluye módulos de kernel; los módulos del fabricante permanecen en `/vendor`/`/system`.
+
+## Créditos y licencia
+
+- El código del kernel Linux está licenciado bajo GNU General Public License v2; ver `COPYING` y las cabeceras de copyright originales.
+- El código y la configuración de dispositivo de Motorola Mobility se atribuyen a sus repositorios y autores respectivos.
+- El empaquetado AnyKernel3 es de osm0sis y colaboradores; su licencia está en `kenkernel/anykernel3/LICENSE`.
+- Modificaciones y documentación de KenKernel: elmendezz / colaboradores de KenKernel.
