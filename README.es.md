@@ -1,10 +1,14 @@
 # KenKernel
 
-[![KenKernel CI](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml)
+[![KenKernel CI](https://github.com/Moto-E5-Play-GO-pettyl/KenKernel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Moto-E5-Play-GO-pettyl/KenKernel/actions/workflows/ci.yml)
 
 Kernel Linux **3.18.71-KenKernel** personalizado para el **Motorola Moto E5 Play Go** (`pettyl`, MSM8917/MSM8937), basado en el código público de Motorola para `oreo-8.1.0-release-pettyl`.
 
 [Read in English](README.md)
+
+## Imágenes `boot`
+
+El contenido del antiguo repositorio `Moto-boot` está ahora en [`moto-boot/`](moto-boot/): `boot.img` stock, herramientas de reempaquetado y Magisk, documentación en español (TTL fix, Droidspaces y releases) y el workflow de compilación. Las releases `v1.0.0-ttl-rc1`, `v1.0.0-ttl-rc2` y `v1.0.0-ttl-rc3` siguen disponibles en el repositorio archivado [Moto-boot](https://github.com/Moto-E5-Play-GO-pettyl/Moto-boot/releases).
 
 > **Estado / advertencia:** el kernel compila y las comprobaciones de build, configuración, símbolos de módulos, DTB, ZIP y reempaquetado de la imagen de arranque están completadas. **No** se ha probado el arranque en un teléfono físico en este entorno. Flashear un kernel personalizado puede impedir que el dispositivo arranque o romper componentes del fabricante. Haz una copia de seguridad de tu partición `boot` y conserva una imagen de firmware/recovery stock antes de flashear.
 >
@@ -36,7 +40,7 @@ La release se publica en GitHub con el título **KenKernel** (etiqueta `vX.Y.Z-K
 | `SHA256SUMS` | Sumas SHA-256 de los archivos anteriores |
 | Archivos fuente de GitHub | Código fuente completo en la etiqueta de release: kernel, scripts de compilación y documentación |
 
-La página de las releases está en <https://github.com/Ken-perez/KenKernel/releases>.
+La página de las releases está en <https://github.com/Moto-E5-Play-GO-pettyl/KenKernel/releases>.
 
 El ZIP flasheable **no** contiene `zImage`: incluye el `Image` ARM crudo (`out/arch/arm/boot/Image`) más `dt.img`, y su MagiskBoot v30.7 incluido (fijado desde el commit `dca9dc3` de AnyKernel3, SHA-256 `0b19472b291ce9033c29a83155ff4c1b18be9d1d17d901d63e50f57436378762`) recomprime `Image` dentro del envoltorio zImage stock de `pettyl` (stub original + carga gzip + cola de 60 bytes) durante la instalación. Pasar un `zImage` ya compilado a la ruta de repack zImage de MagiskBoot lo envolvería en una segunda capa gzip y produciría un kernel que no arranca.
 

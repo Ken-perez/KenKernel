@@ -1,10 +1,14 @@
 # KenKernel
 
-[![KenKernel CI](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ken-perez/KenKernel/actions/workflows/ci.yml)
+[![KenKernel CI](https://github.com/Moto-E5-Play-GO-pettyl/KenKernel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Moto-E5-Play-GO-pettyl/KenKernel/actions/workflows/ci.yml)
 
 Custom Linux **3.18.71-KenKernel** kernel for the **Motorola Moto E5 Play Go** (`pettyl`, MSM8917/MSM8937), based on Motorola's public `oreo-8.1.0-release-pettyl` source.
 
 [Leer en español](README.es.md)
+
+## Boot images
+
+The former `Moto-boot` repository now lives in [`moto-boot/`](moto-boot/): stock `boot.img`, repack and Magisk tooling, Spanish documentation (TTL fix, Droidspaces and releases) and the build workflow. Releases `v1.0.0-ttl-rc1`, `v1.0.0-ttl-rc2` and `v1.0.0-ttl-rc3` remain available in the archived [Moto-boot](https://github.com/Moto-E5-Play-GO-pettyl/Moto-boot/releases) repository.
 
 > **Aviso (v1.0.3):** este README en inglés describe la versión 1.0.0 (GCC 8.3 y configuración anterior). Para la corrección de arranque de v1.0.3 —configuración alineada con stock, F2FS legacy con `CONFIG_F2FS_RESERVED_SPACE=y` y compilación con AOSP GCC 4.8— consulta [README.es.md](README.es.md).
 
